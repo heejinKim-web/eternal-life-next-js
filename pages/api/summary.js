@@ -2,7 +2,7 @@ import { GoogleGenAI } from "@google/genai";
 
 // Initialize Google Generative AI client. Set GOOGLE_API_KEY in your .env.local
 const client = new GoogleGenAI({
-  apiKey: "AIzaSyDVw4zM-R0M8NA1Z5dcyU-s18_1mEaZKNI",
+  apiKey: process.env.GEMINI_API_KEY,
 });
 
 export default async function handler(req, res) {
@@ -29,7 +29,7 @@ ${text}
     // The @google/genai client expects contents formatted with a text part.
     // Use a simple text part so the request satisfies the required 'data' field.
     const completion = await client.models.generateContent({
-      model: "gemini-2.5-flash-lite",
+      model: "gemini-3.5-flash-lite",
       contents: [
         {
           parts: [
@@ -58,7 +58,7 @@ ${text}
     if (!out) {
       console.error(
         "No text extracted from Gemini response. Full response:",
-        completion
+        completion,
       );
       return res
         .status(500)
