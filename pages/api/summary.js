@@ -5,6 +5,32 @@ const client = new GoogleGenAI({
   apiKey: process.env.GEMINI_API_KEY,
 });
 
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function retryRequest(request, maxRetries = 3) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await request();
+    } catch (err) {
+      const status = Number(err.status ?? err.code);
+
+      const retryable = [429, 500, 502, 503, 504].includes(status);
+
+      if (!retryable || attempt >= maxRetries) {
+        throw err;
+      }
+
+      const delay = 1000 * Math.pow(2, attempt);
+
+      console.log(
+        `Gemini API 재시도 ${attempt + 1}/${maxRetries}, ${delay}ms 대기`,
+      );
+
+      await sleep(delay);
+    }
+  }
+}
+
 export default async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).end();
 
@@ -28,20 +54,21 @@ ${text}
 
     // The @google/genai client expects contents formatted with a text part.
     // Use a simple text part so the request satisfies the required 'data' field.
-    const completion = await client.models.generateContent({
-      model: "gemini-3.5-flash-lite",
-      contents: [
-        {
-          parts: [
-            {
-              // provide the text as a 'text' data part
-              type: "text",
-              text: prompt,
-            },
-          ],
-        },
-      ],
-    });
+    const completion = await retryRequest(() =>
+      client.models.generateContent({
+        model: "gemini-3.5-flash-lite",
+        contents: [
+          {
+            parts: [
+              {
+                type: "text",
+                text: prompt,
+              },
+            ],
+          },
+        ],
+      }),
+    );
 
     // Log raw response for debugging (check server console)
     console.log("Gemini raw response:", JSON.stringify(completion, null, 2));
